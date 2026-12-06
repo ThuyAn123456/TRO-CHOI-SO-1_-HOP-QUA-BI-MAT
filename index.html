@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hộp Quà Bí Mật - Đồng Bộ Trực Tiếp Toán 7</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QRCode.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Canvas Confetti CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts: Be Vietnam Pro & Nunito -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Be Vietnam Pro"', 'Nunito', 'sans-serif'],
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 2.5s infinite',
+                        'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'wiggle': 'wiggle 0.5s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        wiggle: {
+                            '0%, 100%': { transform: 'rotate(-2deg) scale(1.02)' },
+                            '50%': { transform: 'rotate(2deg) scale(1.02)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #eef2ff 100%);
+            min-height: 100vh;
+        }
+        .gift-card {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .gift-card:hover:not(.opened):not(.disabled) {
+            transform: translateY(-6px) scale(1.03);
+        }
+        .gift-card.active-challenge {
+            animation: wiggle 0.6s ease-in-out infinite;
+            box-shadow: 0 0 0 4px #f59e0b, 0 20px 25px -5px rgba(245, 158, 11, 0.4);
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-200 selection:text-indigo-900">
+
+    <!-- BANNER THÔNG BÁO NỔI BẬT KHI HỌC SINH VỪA CHỌN HỘP QUÀ (MÀN HÌNH GV) -->
+    <div id="liveAlertBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white p-4 rounded-2xl shadow-2xl border-2 border-white flex items-center justify-between gap-3 animate-bounce">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl bg-white/20 p-2 rounded-xl">🔔</span>
+            <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-100">Tín hiệu trực tiếp từ điện thoại HS</div>
+                <div id="liveAlertText" class="text-base sm:text-xl font-black">ĐỘI 1 VỪA CHỌN HỘP QUÀ SỐ 1!</div>
+            </div>
+        </div>
+        <button onclick="document.getElementById('liveAlertBanner').classList.add('hidden')" class="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-xl text-xs font-bold">Đóng</button>
+    </div>
+
+    <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-indigo-100 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- Logo & Tên chuyên đề -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white text-xl shadow-md">
+                    🎁
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold text-indigo-950 tracking-tight leading-tight">
+                            HỘP QUÀ BÍ MẬT
+                        </h1>
+                        <!-- Trạng thái kết nối Realtime -->
+                        <span id="syncStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                            <span>Đang kết nối...</span>
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs font-semibold text-indigo-600">
+                        Toán 7 • Chương III: Góc và đường thẳng song song
+                    </p>
+                </div>
+            </div>
+
+            <!-- Bộ chuyển chế độ & Nút chức năng -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- Chuyển đổi chế độ Giáo viên / Học sinh (Tự động ẩn khi HS quét QR) -->
+                <div id="roleSwitcherBox" class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200">
+                    <button id="btnRoleTeacher" onclick="switchRole('teacher')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-1.5">
+                        <span>🖥️</span> <span>Màn hình GV</span>
+                    </button>
+                    <button id="btnRoleStudent" onclick="switchRole('student')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+                        <span>📱</span> <span>Xem thử HS</span>
+                    </button>
+                </div>
+
+                <!-- Huy hiệu khóa chế độ Học sinh -->
+                <div id="studentLockedBadge" class="hidden px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-extrabold flex items-center gap-1.5">
+                    <span>📱</span> <span>Học sinh • Phòng <span id="studentHeaderRoomCode">----</span></span>
+                </div>
+
+                <!-- Các nút công cụ dành riêng cho Giáo viên -->
+                <div id="teacherToolbar" class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-extrabold text-indigo-900">
+                        <span>🔑 Phòng:</span>
+                        <span id="teacherRoomCodeDisplay" class="text-sm font-black tracking-widest text-indigo-600">----</span>
+                    </div>
+                    <button onclick="openQRModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center gap-1.5 transition">
+                        <span>📲</span> <span>Mã QR Lớp</span>
+                    </button>
+                    <button onclick="openEditorModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center gap-1.5 transition">
+                        <span>✏️</span> <span class="hidden sm:inline">Soạn câu hỏi</span>
+                    </button>
+                    <button onclick="createNewRoomSession()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs sm:text-sm transition" title="Tạo phòng mới / Chơi lại từ đầu">
+                        <span>🔄</span> <span class="hidden lg:inline">Phòng mới</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MÀN HÌNH 1: GIAO DIỆN TRÌNH CHIẾU CỦA GIÁO VIÊN (TEACHER DASHBOARD)    -->
+    <!-- ===================================================================== -->
+    <main id="teacherView" class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            
+            <!-- CỘT TRÁI (8 CỘT): LƯỚI 10 HỘP QUÀ BÍ MẬT & KHUNG ĐIỂM TỰA NGÔN NGỮ -->
+            <div class="lg:col-span-8 space-y-5">
+                <!-- Thanh trạng thái lượt chơi -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-2xl">🎯</span>
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Đội đang thực hiện lượt</div>
+                            <div id="currentTurnBanner" class="text-base sm:text-lg font-extrabold text-indigo-700">
+                                Đội 1 (Tổ 1) — Đang chờ HS quét QR hoặc GV chọn hộp quà
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-slate-500">Đã mở:</span>
+                        <span id="openedCountBadge" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 font-extrabold text-sm">0 / 10</span>
+                    </div>
+                </div>
+
+                <!-- Lưới 10 Hộp Quà -->
+                <div id="giftGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
+                    <!-- Render bằng JS -->
+                </div>
+
+                <!-- Khung Điểm tựa ngôn ngữ giao tiếp (Scaffolding) -->
+                <div class="bg-gradient-to-r from-indigo-900 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md border border-indigo-700">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="text-xl">💬</span>
+                        <h3 class="font-extrabold text-sm sm:text-base uppercase tracking-wide text-amber-300">
+                            Điểm tựa ngôn ngữ giao tiếp toán học (Gợi ý học sinh trình bày & phản biện)
+                        </h3>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 text-xs sm:text-sm">
+                        <div class="bg-white/10 rounded-xl p-2.5 border border-white/10">
+                            <span class="font-bold text-sky-300 block mb-0.5">1. Đọc hiểu dữ kiện:</span>
+                            “Theo em, dữ kiện ... có nghĩa là ...”
+                        </div>
+                        <div class="bg-white/10 rounded-xl p-2.5 border border-white/10">
+                            <span class="font-bold text-emerald-300 block mb-0.5">2. Nêu căn cứ toán học:</span>
+                            “Em thực hiện bước ... vì định lý/tính chất ...”
+                        </div>
+                        <div class="bg-white/10 rounded-xl p-2.5 border border-white/10">
+                            <span class="font-bold text-amber-300 block mb-0.5">3. Phản biện & Điều chỉnh:</span>
+                            “Em chưa đồng ý ở ... vì ...; nhóm em sửa thành ...”
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI (4 CỘT): BẢNG ĐIỂM 4 ĐỘI (TÁCH BẠCH KIẾN THỨC & LẬP LUẬN) -->
+            <div class="lg:col-span-4 space-y-4">
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-indigo-100">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <span>🏆</span> <span>BẢNG ĐIỂM GIAO TIẾP</span>
+                        </h2>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">Bấm chọn đội</span>
+                    </div>
+
+                    <div id="scoreboardContainer" class="space-y-3">
+                        <!-- Render 4 đội bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Quy tắc sư phạm tóm tắt -->
+                <div class="bg-amber-50/90 rounded-2xl p-4 border border-amber-200 text-xs text-amber-950 space-y-1.5">
+                    <div class="font-extrabold text-sm text-amber-800 flex items-center gap-1.5">
+                        <span>📌</span> Quy trình mở hộp quà:
+                    </div>
+                    <p>1. Đại diện đội quét QR chọn hộp quà $\rightarrow$ hệ thống tự báo lên màn hình GV & đếm ngược <strong>60 giây</strong>.</p>
+                    <p>2. 1 HS nêu đáp án + căn cứ định lý; 1 HS khác bổ sung/phản biện.</p>
+                    <p>3. GV bấm <strong>Xác nhận Đúng</strong> để bung hộp quà & đồng bộ điểm cho cả lớp.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MÀN HÌNH 2: GIAO DIỆN DÀNH RIÊNG CHO HỌC SINH (KHÓA CỨNG KHI QUÉT QR)  -->
+    <!-- ===================================================================== -->
+    <section id="studentView" class="hidden max-w-2xl mx-auto px-4 py-5 space-y-5">
+        <div class="bg-white rounded-3xl p-5 shadow-md border border-indigo-100 space-y-4">
+            <div class="text-center space-y-1">
+                <span class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-extrabold text-xs uppercase">
+                    Thiết bị nhóm học sinh • Phòng <span id="studentViewRoomLabel">----</span>
+                </span>
+                <h2 class="text-xl font-black text-slate-800">CHỌN ĐỘI & MỞ HỘP QUÀ BÍ MẬT</h2>
+                <p class="text-xs text-slate-500">Chọn đúng đội của mình, sau đó chạm vào hộp quà nhóm thống nhất lựa chọn</p>
+            </div>
+
+            <!-- Bước 1: Chọn Đội -->
+            <div>
+                <label class="block text-xs font-extrabold uppercase text-slate-500 mb-2">Bước 1: Chọn đội của nhóm em</label>
+                <div id="studentTeamSelector" class="grid grid-cols-4 gap-2">
+                    <!-- Render bằng JS -->
+                </div>
+            </div>
+
+            <!-- Bước 2: Chọn Hộp quà -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <label class="block text-xs font-extrabold uppercase text-slate-500">Bước 2: Chạm chọn 1 hộp quà chưa mở</label>
+                    <span id="studentActiveLockHint" class="text-[11px] font-bold text-amber-600 hidden">⏳ Đang có hộp quà thử thách!</span>
+                </div>
+                <div id="studentBoxGrid" class="grid grid-cols-5 gap-2">
+                    <!-- Render 10 nút số bằng JS -->
+                </div>
+            </div>
+
+            <!-- Bước 3: Khung hiển thị đề bài cho HS trên điện thoại -->
+            <div id="studentQuestionCard" class="hidden bg-gradient-to-br from-indigo-50 to-sky-50 rounded-2xl p-4 border-2 border-indigo-200 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span id="studentSelectedBoxTitle" class="px-3 py-1 rounded-xl bg-indigo-600 text-white font-extrabold text-sm">
+                        Hộp quà #1
+                    </span>
+                    <div id="studentTimerDisplay" class="px-3 py-1 rounded-xl bg-rose-100 text-rose-700 font-black text-base">
+                        ⏱️ 60s
+                    </div>
+                </div>
+
+                <!-- Hình minh họa SVG trên điện thoại HS -->
+                <div id="studentSvgIllustration" class="bg-white rounded-xl p-2 flex justify-center border border-indigo-100"></div>
+
+                <p id="studentQuestionText" class="text-base font-bold text-slate-800 leading-relaxed">
+                    Nội dung câu hỏi...
+                </p>
+
+                <!-- Khung gợi ý mẫu câu nói cho HS -->
+                <div class="bg-white/95 rounded-xl p-3 border border-indigo-100 text-xs text-slate-700 space-y-1">
+                    <div class="font-extrabold text-indigo-700">💬 Điểm tựa ngôn ngữ (Nêu đủ 2 ý khi trình bày):</div>
+                    <div>• <strong>Đáp án:</strong> Kết quả của nhóm em là...</div>
+                    <div>• <strong>Căn cứ toán học:</strong> Em áp dụng định lý / tính chất / dấu hiệu...</div>
+                </div>
+
+                <!-- Thông báo trạng thái đồng bộ tự động -->
+                <div id="studentSyncCallout" class="p-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold text-center shadow-sm">
+                    ✅ Đã gửi lựa chọn lên màn hình Giáo viên! Hãy thảo luận và trình bày trước lớp.
+                </div>
+            </div>
+        </div>
+
+        <!-- Bảng điểm thu gọn trực tiếp trên điện thoại HS -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-indigo-100">
+            <h3 class="text-xs font-extrabold uppercase text-slate-500 mb-2.5 flex items-center gap-1.5">
+                <span>🏆</span> <span>Bảng điểm trực tiếp của lớp</span>
+            </h3>
+            <div id="studentMiniScoreboard" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <!-- Render bằng JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: CỬA SỔ CÂU HỎI & XÁC NHẬN MỞ QUÀ (CHỈ CÓ Ở MÀN HÌNH GV)      -->
+    <!-- ===================================================================== -->
+    <div id="questionModal" class="hidden fixed inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border-2 border-indigo-200 overflow-hidden my-auto">
+            <!-- Header Modal -->
+            <div class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🎁</span>
+                    <div>
+                        <h3 id="modalBoxTitle" class="text-lg sm:text-xl font-black">HỘP QUÀ SỐ 1</h3>
+                        <p id="modalTeamSubtitle" class="text-xs text-indigo-100 font-semibold">Đang thử thách: Đội 1</p>
+                    </div>
+                </div>
+                <!-- Đồng hồ đếm ngược 60s -->
+                <div class="flex items-center gap-2">
+                    <div id="timerBox" class="px-3.5 py-1.5 rounded-2xl bg-white/20 backdrop-blur font-black text-lg sm:text-xl flex items-center gap-1.5">
+                        <span>⏱️</span>
+                        <span id="timerValue">60</span><span>s</span>
+                    </div>
+                    <button onclick="toggleTimer()" id="btnToggleTimer" class="p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold" title="Tạm dừng / Tiếp tục">
+                        ⏸️
+                    </button>
+                    <button onclick="closeQuestionModal()" class="p-2 rounded-xl bg-white/20 hover:bg-rose-500 text-white font-bold transition" title="Đóng cửa sổ">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Body Modal -->
+            <div class="p-5 sm:p-6 space-y-4">
+                <!-- Khu vực hiển thị câu hỏi + hình vẽ SVG -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div id="modalQuestionText" class="md:col-span-7 text-base sm:text-lg font-bold text-slate-800 leading-relaxed">
+                        Nội dung câu hỏi...
+                    </div>
+                    <div id="modalSvgContainer" class="md:col-span-5 flex justify-center items-center bg-white rounded-xl p-2 border border-slate-200 min-h-[130px]">
+                        <!-- SVG minh họa hình học -->
+                    </div>
+                </div>
+
+                <!-- Khu vực Đáp án & Căn cứ toán học (Ẩn cho tới khi GV xác nhận) -->
+                <div id="answerRevealBox" class="hidden bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                            <span>✅</span> Đáp án & Căn cứ toán học chuẩn
+                        </span>
+                        <span id="giftRewardBadge" class="px-3 py-1 rounded-full bg-amber-400 text-amber-950 font-black text-xs shadow-sm animate-bounce">
+                            🎉 Phần thưởng: +1 Tràng pháo tay & Huy hiệu Lập luận!
+                        </span>
+                    </div>
+                    <p id="modalAnswerText" class="text-base font-extrabold text-emerald-950"></p>
+                    <p id="modalBasisText" class="text-sm font-medium text-emerald-900 bg-white/80 p-2.5 rounded-xl border border-emerald-200"></p>
+                </div>
+
+                <!-- Thanh điều khiển sư phạm của Giáo viên -->
+                <div id="teacherControlBar" class="space-y-3 pt-2 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <!-- Nhóm nút hỗ trợ & phản biện -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="addExtraTime(15)" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs sm:text-sm transition flex items-center gap-1">
+                                <span>💡</span> <span>Gợi ý sửa sai (+15s)</span>
+                            </button>
+                            <button onclick="passTurnToNextTeam()" class="px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold text-xs sm:text-sm transition flex items-center gap-1">
+                                <span>🙋</span> <span>Chuyển quyền phản biện</span>
+                            </button>
+                            <button onclick="cancelActiveSelection()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 font-bold text-xs sm:text-sm transition flex items-center gap-1" title="Hủy lượt chọn này nếu HS bấm nhầm">
+                                <span>↩️</span> <span>Hủy chọn</span>
+                            </button>
+                        </div>
+
+                        <!-- Nút Xác nhận mở quà -->
+                        <button id="btnConfirmOpenGift" onclick="confirmAndOpenGift()" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-sm sm:text-base shadow-lg shadow-emerald-200 transition transform hover:scale-105 flex items-center gap-2">
+                            <span>🔓</span> <span>XÁC NHẬN ĐÚNG & MỞ QUÀ</span>
+                        </button>
+                    </div>
+
+                    <!-- Bảng chấm điểm nhanh tách bạch 2 tiêu chí (Sau khi mở quà) -->
+                    <div id="quickScoringPanel" class="hidden bg-indigo-50 p-3.5 rounded-2xl border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs sm:text-sm font-extrabold text-indigo-950">
+                            Chấm điểm cho <span id="scoringTeamName" class="text-indigo-600 underline">Đội 1</span>:
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="awardPoints('knowledge', 5)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm">
+                                +5đ Kiến thức
+                            </button>
+                            <button onclick="awardPoints('reasoning', 5)" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-sm">
+                                +5đ Lập luận căn cứ
+                            </button>
+                            <button onclick="awardBothFull()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm">
+                                ⭐ Trọn vẹn (+10đ)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: MÃ QR CHO HỌC SINH QUÉT TRÊN LỚP (ĐỒNG BỘ PHÒNG HỌC)         -->
+    <!-- ===================================================================== -->
+    <div id="qrModal" class="hidden fixed inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-indigo-100 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-lg font-black text-indigo-950 flex items-center gap-2">
+                        <span>📲</span> <span>MÃ QR ĐỒNG BỘ LỚP HỌC</span>
+                    </h3>
+                    <p class="text-xs text-slate-500">Học sinh quét mã là vào thẳng chế độ Học sinh của phòng <strong id="qrModalRoomCode" class="text-indigo-600">----</strong></p>
+                </div>
+                <button onclick="document.getElementById('qrModal').classList.add('hidden')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+            </div>
+
+            <div class="flex flex-col items-center text-center bg-indigo-50/70 p-5 rounded-2xl border-2 border-indigo-200 space-y-3">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold">
+                    <span>🔑 MÃ PHÒNG:</span>
+                    <span id="qrRoomBadge" class="tracking-widest text-sm">----</span>
+                </div>
+                <div id="mainStudentQR" class="bg-white p-3.5 rounded-2xl shadow-md border border-indigo-100 flex items-center justify-center min-h-[210px] min-w-[210px]"></div>
+                <p class="text-xs text-slate-600 max-w-sm">
+                    Khi học sinh chạm chọn hộp quà trên điện thoại, màn hình Giáo viên sẽ <strong>tự động phát chuông báo và mở câu hỏi</strong> ngay lập tức!
+                </p>
+                <div class="w-full flex items-center gap-2 pt-1">
+                    <input id="studentUrlInput" type="text" readonly class="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-600 font-mono">
+                    <button onclick="copyStudentUrl()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+                        Copy Link
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: SOẠN THẢO / CHỈNH SỬA 10 CÂU HỎI CHO KHỐI LỚP KHÁC           -->
+    <!-- ===================================================================== -->
+    <div id="editorModal" class="hidden fixed inset-0 z-40 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-indigo-100">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-black text-slate-800">✏️ TÙY CHỈNH BỘ 10 CÂU HỎI & CĂN CỨ TOÁN HỌC</h3>
+                    <p class="text-xs text-slate-500">Thay đổi nội dung cho Toán 6, 7, 8, 9 (tự động đồng bộ cho cả lớp)</p>
+                </div>
+                <button onclick="document.getElementById('editorModal').classList.add('hidden')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+            </div>
+
+            <div id="editorList" class="p-5 overflow-y-auto space-y-4 flex-1">
+                <!-- Render 10 form chỉnh sửa bằng JS -->
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 rounded-b-3xl flex flex-wrap items-center justify-between gap-2">
+                <button onclick="restoreDefaultQuestions()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs sm:text-sm font-bold">
+                    Khôi phục mặc định (Toán 7)
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="document.getElementById('editorModal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold">
+                        Hủy
+                    </button>
+                    <button onclick="saveEditedQuestions()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm">
+                        💾 Lưu & Đồng bộ bộ câu hỏi
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- FIREBASE REALTIME SYNC & LOGIC ỨNG DỤNG                              -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. DỮ LIỆU MẶC ĐỊNH: BỘ 10 CÂU HỎI TOÁN 7 - CHƯƠNG III
+        const DEFAULT_QUESTIONS = [
+            {
+                id: 1,
+                question: "Cho hai góc kề bù xOy và yOz. Biết xOy = 65°. Tính số đo yOz và giải thích cơ sở tính toán.",
+                answer: "yOz = 115°.",
+                basis: "Hai góc kề bù có tổng số đo bằng 180° nên yOz = 180° - 65° = 115°.",
+                svgType: "ke_bu"
+            },
+            {
+                id: 2,
+                question: "Bạn An nói: “Hai góc có số đo bằng nhau và cùng bằng 50° thì chắc chắn là hai góc đối đỉnh”. Nhận định của An đúng hay sai? Vì sao?",
+                answer: "Sai.",
+                basis: "Hai góc đối đỉnh phải thỏa mãn mỗi cạnh của góc này là tia đối của một cạnh của góc kia; hai góc bằng nhau nhưng không chung đỉnh hoặc cạnh không đối nhau thì không đối đỉnh.",
+                svgType: "doi_dinh"
+            },
+            {
+                id: 3,
+                question: "Cho tia Ot là tia phân giác của góc xOy. Biết xOy = 80°. Tính số đo góc xOt và nêu định nghĩa/tính chất đã dùng.",
+                answer: "xOt = 40°.",
+                basis: "Vì Ot là tia phân giác của góc xOy nên Ot nằm giữa hai tia Ox, Oy và chia góc đó thành hai góc bằng nhau: xOt = yOt = xOy / 2 = 40°.",
+                svgType: "phan_giac"
+            },
+            {
+                id: 4,
+                question: "Đường thẳng c cắt hai đường thẳng a và b tạo thành một cặp góc so le trong bằng nhau và cùng bằng 60°. Hai đường thẳng a và b có song song với nhau không? Dựa vào đâu để kết luận?",
+                answer: "Có (a // b).",
+                basis: "Dấu hiệu nhận biết hai đường thẳng song song: Nếu đường thẳng c cắt hai đường thẳng a, b và trong các góc tạo thành có một cặp góc so le trong bằng nhau thì a và b song song với nhau.",
+                svgType: "so_le_trong"
+            },
+            {
+                id: 5,
+                question: "Đường thẳng c cắt hai đường thẳng a, b tạo thành cặp góc đồng vị A₁ = 75° và B₁ = 80°. Có thể kết luận a // b không? Giải thích.",
+                answer: "Không (a và b cắt nhau).",
+                basis: "Để a // b thì cặp góc đồng vị phải bằng nhau; ở đây 75° ≠ 80° nên hai đường thẳng không song song.",
+                svgType: "dong_vi_khac"
+            },
+            {
+                id: 6,
+                question: "Cho hai đường thẳng song song x // y. Đường thẳng z cắt x tại A và cắt y tại B sao cho góc đồng vị A₁ = 110°. Tính số đo góc đồng vị B₁ và góc so le trong với A₁.",
+                answer: "Cả hai góc đều bằng 110°.",
+                basis: "Tính chất hai đường thẳng song song: Một đường thẳng cắt hai đường thẳng song song thì hai góc đồng vị bằng nhau và hai góc so le trong bằng nhau.",
+                svgType: "tinh_chat_song_song"
+            },
+            {
+                id: 7,
+                question: "Phát biểu sau đây bị sai một từ khóa quan trọng, hãy tìm và sửa lại cho đúng: “Qua một điểm ở ngoài một đường thẳng, có ít nhất một đường thẳng song song với đường thẳng đó.”",
+                answer: "Sai ở cụm “có ít nhất một”, sửa thành “chỉ có một”.",
+                basis: "Tiên đề Euclid về đường thẳng song song: Qua một điểm ở ngoài một đường thẳng, chỉ có một đường thẳng song song với đường thẳng đó.",
+                svgType: "euclid"
+            },
+            {
+                id: 8,
+                question: "Cho đường thẳng a ⊥ c và b ⊥ c (với a, b phân biệt). Hai đường thẳng a và b có vị trí tương đối như thế nào với nhau? Nêu căn cứ toán học.",
+                answer: "a // b (hai đường thẳng song song).",
+                basis: "Tính chất từ vuông góc đến song song: Hai đường thẳng phân biệt cùng vuông góc với một đường thẳng thứ ba thì chúng song song với nhau.",
+                svgType: "cung_vuong_goc"
+            },
+            {
+                id: 9,
+                question: "Cho m // n và đường thẳng d ⊥ m. Hỏi đường thẳng d có vuông góc với đường thẳng n không? Giải thích.",
+                answer: "Có (d ⊥ n).",
+                basis: "Tính chất: Một đường thẳng vuông góc với một trong hai đường thẳng song song thì nó cũng vuông góc với đường thẳng kia.",
+                svgType: "vuong_goc_mot_trong_hai"
+            },
+            {
+                id: 10,
+                question: "Trong định lí: “Hai góc đối đỉnh thì bằng nhau”, hãy chỉ rõ đâu là Giả thiết (GT) và đâu là Kết luận (KL) của định lí này?",
+                answer: "GT: Hai góc đối đỉnh; KL: Hai góc đó bằng nhau.",
+                basis: "Trong định lí dạng “Nếu... thì...”, phần nằm sau “Nếu” là giả thiết, phần nằm sau “thì” là kết luận.",
+                svgType: "gt_kl"
+            }
+        ];
+
+        const GIFT_REWARDS = [
+            "🌟 +1 Tràng pháo tay giòn giã của cả lớp!",
+            "🎖️ Huy hiệu “Nhà Lập Luận Toán Học Xuất Sắc”!",
+            "🚀 Quyền ưu tiên chọn hộp quà ở lượt tiếp theo!",
+            "💎 +2 Điểm thưởng tinh thần đồng đội!",
+            "👑 Danh hiệu “Chuyên Gia Căn Cứ Định Lý”!",
+            "🎵 Một bài hát/vỗ tay cổ vũ từ đội bạn!",
+            "🔥 Nhân đôi niềm vui — Cả tổ được tuyên dương!",
+            "🌈 Thẻ miễn trả lời câu phụ 1 lần!",
+            "⚡ Ngôi sao phản xạ nhanh & diễn đạt chuẩn!",
+            "🏆 Quà bí mật đặc biệt từ Giáo viên!"
+        ];
+
+        const BOX_COLORS = [
+            "from-rose-500 to-pink-600",
+            "from-amber-400 to-orange-500",
+            "from-sky-500 to-blue-600",
+            "from-emerald-500 to-teal-600",
+            "from-violet-500 to-purple-600",
+            "from-fuchsia-500 to-pink-600",
+            "from-cyan-500 to-blue-600",
+            "from-orange-500 to-red-600",
+            "from-indigo-500 to-blue-700",
+            "from-lime-500 to-green-600"
+        ];
+
+        const DEFAULT_TEAMS = [
+            { id: 1, name: "Đội 1 (Tổ 1)", color: "bg-rose-500", knowledge: 0, reasoning: 0 },
+            { id: 2, name: "Đội 2 (Tổ 2)", color: "bg-sky-500", knowledge: 0, reasoning: 0 },
+            { id: 3, name: "Đội 3 (Tổ 3)", color: "bg-emerald-500", knowledge: 0, reasoning: 0 },
+            { id: 4, name: "Đội 4 (Tổ 4)", color: "bg-amber-500", knowledge: 0, reasoning: 0 }
+        ];
+
+        // 2. TRẠNG THÁI ỨNG DỤNG & FIREBASE
+        let questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+        let teams = JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+        let openedBoxes = [];
+        let activeTeamId = 1;
+        let currentModalBoxId = null;
+        let studentSelectedTeamId = 1;
+        let isStudentLocked = false;
+        let roomCode = "";
+        let activeChallenge = null; // { boxId, teamId, status: 'selected'|'revealed', timestamp }
+        let lastHandledTimestamp = 0;
+
+        // Timer state
+        let timerInterval = null;
+        let timeLeft = 60;
+        let isTimerRunning = false;
+
+        // Firebase instances
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeRoom = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'mystery-gift-box-math7';
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function setSyncBadge(status, text) {
+            const badge = document.getElementById('syncStatusBadge');
+            if (!badge) return;
+            if (status === 'connected') {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${text}</span>`;
+            } else if (status === 'error') {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>${text}</span>`;
+            } else {
+                badge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span><span>${text}</span>`;
+            }
+        }
+
+        // 3. KHỞI TẠO FIREBASE & ĐỒNG BỘ PHÒNG HỌC
+        async function initFirebaseAndRoom() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const paramRoom = urlParams.get('room');
+            
+            if (paramRoom) {
+                roomCode = paramRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+            } else {
+                roomCode = generateRoomCode();
+                // Cập nhật URL thanh địa chỉ cho GV (không reload trang)
+                const newUrl = new URL(window.location.href);
+                newUrl.searchParams.set('room', roomCode);
+                window.history.replaceState({}, '', newUrl);
+            }
+
+            updateRoomCodeLabels();
+
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    setSyncBadge('error', 'Chế độ ngoại tuyến (Thiếu cấu hình máy chủ)');
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+
+                if (!currentUser) {
+                    setSyncBadge('error', 'Lỗi xác thực đồng bộ');
+                    return;
+                }
+
+                subscribeToRoom(roomCode);
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                setSyncBadge('error', 'Lỗi kết nối Realtime');
+            }
+        }
+
+        function updateRoomCodeLabels() {
+            const tCode = document.getElementById('teacherRoomCodeDisplay');
+            const sHeaderCode = document.getElementById('studentHeaderRoomCode');
+            const sViewCode = document.getElementById('studentViewRoomLabel');
+            const qrCode = document.getElementById('qrModalRoomCode');
+            const qrBadge = document.getElementById('qrRoomBadge');
+            if (tCode) tCode.textContent = roomCode;
+            if (sHeaderCode) sHeaderCode.textContent = roomCode;
+            if (sViewCode) sViewCode.textContent = roomCode;
+            if (qrCode) qrCode.textContent = roomCode;
+            if (qrBadge) qrBadge.textContent = roomCode;
+        }
+
+        function getRoomDocRef(code) {
+            // Tuân thủ nghiêm ngặt đường dẫn public/data cho đồng bộ đa thiết bị lớp học
+            return doc(db, 'artifacts', appId, 'public', 'data', 'classroom_rooms', `room_${code}`);
+        }
+
+        function subscribeToRoom(code) {
+            if (!db || !currentUser) return;
+            if (unsubscribeRoom) unsubscribeRoom();
+
+            const roomRef = getRoomDocRef(code);
+
+            unsubscribeRoom = onSnapshot(roomRef, async (snap) => {
+                setSyncBadge('connected', `Đồng bộ trực tiếp • Phòng ${code}`);
+
+                if (!snap.exists()) {
+                    // Nếu là GV và phòng chưa tồn tại, khởi tạo dữ liệu phòng lên Firestore
+                    if (!isStudentLocked) {
+                        await pushFullRoomStateToCloud();
+                    }
+                    return;
+                }
+
+                const data = snap.data();
+                if (data.questions && Array.isArray(data.questions)) {
+                    questions = data.questions;
+                }
+                if (data.teams && Array.isArray(data.teams)) {
+                    teams = data.teams;
+                }
+                if (Array.isArray(data.openedBoxes)) {
+                    openedBoxes = data.openedBoxes;
+                }
+                if (typeof data.activeTeamId === 'number') {
+                    activeTeamId = data.activeTeamId;
+                }
+
+                const incomingChallenge = data.activeChallenge || null;
+                activeChallenge = incomingChallenge;
+
+                // Xử lý tự động bật hộp quà trên màn hình Giáo viên khi HS vừa bấm chọn trên điện thoại
+                if (!isStudentLocked && incomingChallenge && incomingChallenge.status === 'selected') {
+                    if (incomingChallenge.timestamp && incomingChallenge.timestamp > lastHandledTimestamp) {
+                        lastHandledTimestamp = incomingChallenge.timestamp;
+                        activeTeamId = incomingChallenge.teamId;
+                        
+                        // Phát âm thanh thông báo & hiện banner lớn
+                        playSound('student_pick');
+                        const teamObj = teams.find(t => t.id === incomingChallenge.teamId) || teams[0];
+                        showLiveAlertBanner(`${teamObj.name.toUpperCase()} VỪA CHỌN HỘP QUÀ SỐ ${incomingChallenge.boxId}!`);
+                        
+                        // Tự động bật cửa sổ câu hỏi & chạy đồng hồ 60s
+                        openBoxModal(incomingChallenge.boxId, false);
+                    }
+                }
+
+                // Cập nhật lại giao diện tương ứng
+                if (isStudentLocked || !document.getElementById('studentView').classList.contains('hidden')) {
+                    renderStudentView();
+                }
+                if (!isStudentLocked) {
+                    renderTeacherDashboard();
+                    // Nếu GV đang mở modal câu hỏi và trạng thái chuyển sang revealed, đồng bộ hiển thị
+                    if (currentModalBoxId && openedBoxes.includes(currentModalBoxId)) {
+                        syncTeacherModalRevealedState(currentModalBoxId);
+                    }
+                }
+            }, (error) => {
+                console.error("Firestore onSnapshot error:", error);
+                setSyncBadge('error', 'Mất kết nối đồng bộ');
+            });
+        }
+
+        async function pushFullRoomStateToCloud() {
+            if (!db || !currentUser || !roomCode) return;
+            try {
+                const roomRef = getRoomDocRef(roomCode);
+                await setDoc(roomRef, {
+                    roomCode: roomCode,
+                    questions: questions,
+                    teams: teams,
+                    openedBoxes: openedBoxes,
+                    activeTeamId: activeTeamId,
+                    activeChallenge: activeChallenge,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (err) {
+                console.error("Error pushing room state:", err);
+            }
+        }
+
+        async function updateRoomPartial(partialData) {
+            if (!db || !currentUser || !roomCode) return;
+            try {
+                const roomRef = getRoomDocRef(roomCode);
+                await updateDoc(roomRef, {
+                    ...partialData,
+                    updatedAt: Date.now()
+                });
+            } catch (err) {
+                // Nếu document chưa tồn tại thì dùng setDoc
+                await pushFullRoomStateToCloud();
+            }
+        }
+
+        function showLiveAlertBanner(msg) {
+            const banner = document.getElementById('liveAlertBanner');
+            const text = document.getElementById('liveAlertText');
+            if (!banner || !text) return;
+            text.textContent = msg;
+            banner.classList.remove('hidden');
+            setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 6000);
+        }
+
+        // 4. HỆ THỐNG ÂM THANH WEB AUDIO API
+        function playSound(type) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                const now = ctx.currentTime;
+                if (type === 'student_pick') {
+                    // Chuông thông báo nổi bật khi HS chọn câu hỏi
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(587.33, now);       // D5
+                    osc.frequency.setValueAtTime(880.00, now + 0.12); // A5
+                    osc.frequency.setValueAtTime(1174.66, now + 0.24);// D6
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
+                    osc.start(now);
+                    osc.stop(now + 0.55);
+                } else if (type === 'select') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.3);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                } else if (type === 'tick') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                }
+            } catch (e) {}
+        }
+
+        // 5. HÌNH VẼ MINH HỌA SVG CHO TỪNG CÂU HỎI TOÁN 7
+        function getGeometrySVG(type) {
+            const commonStyle = `stroke="#1e293b" stroke-width="2" fill="none"`;
+            switch (type) {
+                case 'ke_bu':
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <line x1="20" y1="85" x2="200" y2="85" ${commonStyle}/>
+                        <line x1="110" y1="85" x2="165" y2="25" ${commonStyle}/>
+                        <path d="M 135 85 A 25 25 0 0 0 127 66" stroke="#e11d48" stroke-width="2" fill="none"/>
+                        <path d="M 127 66 A 25 25 0 0 0 85 85" stroke="#2563eb" stroke-width="2" fill="none"/>
+                        <text x="105" y="102" font-size="13" font-weight="bold">O</text>
+                        <text x="192" y="100" font-size="13" font-weight="bold">x</text>
+                        <text x="20" y="100" font-size="13" font-weight="bold">z</text>
+                        <text x="168" y="24" font-size="13" font-weight="bold">y</text>
+                        <text x="142" y="74" font-size="12" fill="#e11d48" font-weight="bold">65°</text>
+                        <text x="72" y="65" font-size="12" fill="#2563eb" font-weight="bold">?</text>
+                    </svg>`;
+                case 'doi_dinh':
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <line x1="35" y1="20" x2="185" y2="90" ${commonStyle}/>
+                        <line x1="35" y1="90" x2="185" y2="20" ${commonStyle}/>
+                        <path d="M 88 45 A 24 24 0 0 0 88 65" stroke="#e11d48" stroke-width="2" fill="none"/>
+                        <path d="M 132 45 A 24 24 0 0 1 132 65" stroke="#e11d48" stroke-width="2" fill="none"/>
+                        <text x="55" y="60" font-size="12" fill="#e11d48" font-weight="bold">50°</text>
+                        <text x="142" y="60" font-size="12" fill="#e11d48" font-weight="bold">50°</text>
+                    </svg>`;
+                case 'phan_giac':
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <line x1="40" y1="90" x2="195" y2="90" ${commonStyle}/>
+                        <line x1="40" y1="90" x2="145" y2="18" ${commonStyle}/>
+                        <line x1="40" y1="90" x2="185" y2="52" stroke="#059669" stroke-width="2" stroke-dasharray="5,3"/>
+                        <text x="25" y="95" font-size="13" font-weight="bold">O</text>
+                        <text x="195" y="95" font-size="13" font-weight="bold">x</text>
+                        <text x="148" y="18" font-size="13" font-weight="bold">y</text>
+                        <text x="188" y="52" font-size="13" font-weight="bold" fill="#059669">t</text>
+                    </svg>`;
+                case 'so_le_trong':
+                case 'tinh_chat_song_song':
+                case 'dong_vi_khac':
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <line x1="25" y1="32" x2="195" y2="32" ${commonStyle}/>
+                        <line x1="25" y1="80" x2="195" y2="80" ${commonStyle}/>
+                        <line x1="65" y1="100" x2="155" y2="12" stroke="#4f46e5" stroke-width="2"/>
+                        <circle cx="135" cy="32" r="3" fill="#4f46e5"/>
+                        <circle cx="85" cy="80" r="3" fill="#4f46e5"/>
+                        <text x="18" y="36" font-size="12" font-weight="bold">a</text>
+                        <text x="18" y="84" font-size="12" font-weight="bold">b</text>
+                        <text x="158" y="16" font-size="12" font-weight="bold" fill="#4f46e5">c</text>
+                    </svg>`;
+                case 'euclid':
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <line x1="25" y1="78" x2="195" y2="78" ${commonStyle}/>
+                        <line x1="25" y1="35" x2="195" y2="35" stroke="#059669" stroke-width="2" stroke-dasharray="5,4"/>
+                        <circle cx="110" cy="35" r="4" fill="#e11d48"/>
+                        <text x="105" y="24" font-size="13" font-weight="bold" fill="#e11d48">M</text>
+                        <text x="188" y="92" font-size="13" font-weight="bold">a</text>
+                    </svg>`;
+                case 'cung_vuong_goc':
+                case 'vuong_goc_mot_trong_hai':
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <line x1="30" y1="32" x2="190" y2="32" ${commonStyle}/>
+                        <line x1="30" y1="80" x2="190" y2="80" ${commonStyle}/>
+                        <line x1="110" y1="12" x2="110" y2="100" stroke="#e11d48" stroke-width="2"/>
+                        <rect x="110" y="32" width="10" height="10" stroke="#e11d48" fill="none"/>
+                        <rect x="110" y="80" width="10" height="10" stroke="#e11d48" fill="none"/>
+                        <text x="18" y="36" font-size="12" font-weight="bold">a</text>
+                        <text x="18" y="84" font-size="12" font-weight="bold">b</text>
+                        <text x="116" y="18" font-size="12" font-weight="bold" fill="#e11d48">c</text>
+                    </svg>`;
+                default:
+                    return `<svg viewBox="0 0 220 110" class="w-full max-w-[200px] h-auto">
+                        <rect x="25" y="25" width="75" height="60" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+                        <text x="62" y="60" text-anchor="middle" font-size="14" font-weight="bold" fill="#4f46e5">GT</text>
+                        <path d="M 105 55 L 125 55" stroke="#1e293b" stroke-width="2.5" marker-end="url(#arrow)"/>
+                        <rect x="128" y="25" width="75" height="60" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+                        <text x="165" y="60" text-anchor="middle" font-size="14" font-weight="bold" fill="#059669">KL</text>
+                    </svg>`;
+            }
+        }
+
+        // 6. RENDER GIAO DIỆN GIÁO VIÊN
+        function renderTeacherDashboard() {
+            const grid = document.getElementById('giftGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            questions.forEach((q, idx) => {
+                const isOpened = openedBoxes.includes(q.id);
+                const isActiveChallenge = activeChallenge && activeChallenge.boxId === q.id && activeChallenge.status === 'selected';
+                const colorGrad = BOX_COLORS[idx % BOX_COLORS.length];
+
+                const card = document.createElement('button');
+                card.onclick = () => openBoxModal(q.id, true);
+                card.className = `gift-card relative rounded-2xl p-4 flex flex-col items-center justify-center min-h-[125px] sm:min-h-[140px] shadow-md border-2 ${
+                    isOpened
+                        ? 'opened bg-slate-100 border-slate-300 opacity-75 cursor-pointer'
+                        : isActiveChallenge
+                        ? `active-challenge bg-gradient-to-br ${colorGrad} border-amber-300 text-white`
+                        : `bg-gradient-to-br ${colorGrad} border-white/40 text-white hover:shadow-xl`
+                }`;
+
+                if (isOpened) {
+                    card.innerHTML = `
+                        <span class="text-3xl mb-1">📭</span>
+                        <span class="text-sm font-extrabold text-slate-600">Hộp #${q.id}</span>
+                        <span class="mt-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Đã mở quà</span>
+                    `;
+                } else {
+                    const challengerBadge = isActiveChallenge
+                        ? `<span class="mt-1.5 px-2.5 py-0.5 rounded-full bg-amber-300 text-amber-950 text-[10px] font-black animate-pulse">🔔 Đội ${activeChallenge.teamId} đang mở!</span>`
+                        : `<span class="mt-1 px-2.5 py-0.5 rounded-full bg-black/20 text-white text-[11px] font-bold">Bấm mở câu hỏi</span>`;
+
+                    card.innerHTML = `
+                        <div class="text-4xl sm:text-5xl mb-1.5 drop-shadow">🎁</div>
+                        <div class="text-lg sm:text-xl font-black tracking-wide">HỘP ${q.id}</div>
+                        ${challengerBadge}
+                    `;
+                }
+                grid.appendChild(card);
+            });
+
+            document.getElementById('openedCountBadge').textContent = `${openedBoxes.length} / ${questions.length}`;
+            const currentTeam = teams.find(t => t.id === activeTeamId) || teams[0];
+            if (activeChallenge && activeChallenge.status === 'selected') {
+                const cTeam = teams.find(t => t.id === activeChallenge.teamId) || currentTeam;
+                document.getElementById('currentTurnBanner').textContent = `🔔 ${cTeam.name} vừa chọn Hộp quà số ${activeChallenge.boxId}!`;
+            } else {
+                document.getElementById('currentTurnBanner').textContent = `${currentTeam.name} — Sẵn sàng chọn hộp quà`;
+            }
+
+            renderScoreboard();
+        }
+
+        function renderScoreboard() {
+            const container = document.getElementById('scoreboardContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            teams.forEach(team => {
+                const total = team.knowledge + team.reasoning;
+                const isSelected = team.id === activeTeamId;
+
+                const div = document.createElement('div');
+                div.onclick = async () => {
+                    activeTeamId = team.id;
+                    renderTeacherDashboard();
+                    await updateRoomPartial({ activeTeamId: activeTeamId });
+                };
+                div.className = `cursor-pointer rounded-2xl p-3 border-2 transition-all ${
+                    isSelected
+                        ? 'border-indigo-600 bg-indigo-50/70 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-indigo-300'
+                }`;
+
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full ${team.color}"></span>
+                            <span class="font-extrabold text-sm text-slate-800">${team.name}</span>
+                            ${isSelected ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-600 text-white">Đang lượt</span>' : ''}
+                        </div>
+                        <span class="text-lg font-black text-indigo-700">${total} đ</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-blue-50 border border-blue-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                            <span class="font-semibold text-blue-800">Kiến thức:</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="event.stopPropagation(); adjustScore(${team.id}, 'knowledge', -1)" class="w-5 h-5 rounded bg-blue-200 hover:bg-blue-300 font-bold text-blue-900">-</button>
+                                <span class="font-black text-blue-950 w-4 text-center">${team.knowledge}</span>
+                                <button onclick="event.stopPropagation(); adjustScore(${team.id}, 'knowledge', 1)" class="w-5 h-5 rounded bg-blue-200 hover:bg-blue-300 font-bold text-blue-900">+</button>
+                            </div>
+                        </div>
+                        <div class="bg-purple-50 border border-purple-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                            <span class="font-semibold text-purple-800">Lập luận:</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="event.stopPropagation(); adjustScore(${team.id}, 'reasoning', -1)" class="w-5 h-5 rounded bg-purple-200 hover:bg-purple-300 font-bold text-purple-900">-</button>
+                                <span class="font-black text-purple-950 w-4 text-center">${team.reasoning}</span>
+                                <button onclick="event.stopPropagation(); adjustScore(${team.id}, 'reasoning', 1)" class="w-5 h-5 rounded bg-purple-200 hover:bg-purple-300 font-bold text-purple-900">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        async function adjustScore(teamId, field, delta) {
+            const team = teams.find(t => t.id === teamId);
+            if (!team) return;
+            team[field] = Math.max(0, team[field] + delta);
+            renderScoreboard();
+            await updateRoomPartial({ teams: teams });
+        }
+
+        // 7. XỬ LÝ MỞ CÂU HỎI & ĐỒNG HỒ ĐẾM NGƯỢC (MÀN HÌNH GV)
+        async function openBoxModal(boxId, syncToCloud = true) {
+            const q = questions.find(item => item.id === boxId);
+            if (!q) return;
+
+            currentModalBoxId = boxId;
+            playSound('select');
+
+            const currentTeam = teams.find(t => t.id === activeTeamId) || teams[0];
+            document.getElementById('modalBoxTitle').textContent = `HỘP QUÀ SỐ ${q.id}`;
+            document.getElementById('modalTeamSubtitle').textContent = `Đang thử thách: ${currentTeam.name}`;
+            document.getElementById('scoringTeamName').textContent = currentTeam.name;
+            document.getElementById('modalQuestionText').textContent = q.question;
+            document.getElementById('modalSvgContainer').innerHTML = getGeometrySVG(q.svgType);
+            document.getElementById('modalAnswerText').textContent = `Đáp án: ${q.answer}`;
+            document.getElementById('modalBasisText').textContent = `Căn cứ toán học: ${q.basis}`;
+
+            const isAlreadyOpened = openedBoxes.includes(boxId);
+            if (isAlreadyOpened) {
+                syncTeacherModalRevealedState(boxId);
+            } else {
+                document.getElementById('answerRevealBox').classList.add('hidden');
+                document.getElementById('quickScoringPanel').classList.add('hidden');
+                document.getElementById('btnConfirmOpenGift').classList.remove('hidden');
+                startTimer(60);
+            }
+
+            document.getElementById('questionModal').classList.remove('hidden');
+
+            if (syncToCloud && !isAlreadyOpened) {
+                activeChallenge = {
+                    boxId: boxId,
+                    teamId: activeTeamId,
+                    status: 'selected',
+                    timestamp: Date.now()
+                };
+                lastHandledTimestamp = activeChallenge.timestamp;
+                await updateRoomPartial({ activeChallenge: activeChallenge });
+            }
+        }
+
+        function syncTeacherModalRevealedState(boxId) {
+            const q = questions.find(item => item.id === boxId);
+            if (!q) return;
+            document.getElementById('answerRevealBox').classList.remove('hidden');
+            document.getElementById('quickScoringPanel').classList.remove('hidden');
+            document.getElementById('btnConfirmOpenGift').classList.add('hidden');
+            document.getElementById('giftRewardBadge').textContent = `🎉 Phần thưởng: ${GIFT_REWARDS[(q.id - 1) % GIFT_REWARDS.length]}`;
+            stopTimer();
+        }
+
+        function closeQuestionModal() {
+            stopTimer();
+            document.getElementById('questionModal').classList.add('hidden');
+            currentModalBoxId = null;
+        }
+
+        async function cancelActiveSelection() {
+            stopTimer();
+            activeChallenge = null;
+            document.getElementById('questionModal').classList.add('hidden');
+            currentModalBoxId = null;
+            renderTeacherDashboard();
+            await updateRoomPartial({ activeChallenge: null });
+        }
+
+        function startTimer(seconds) {
+            stopTimer();
+            timeLeft = seconds;
+            isTimerRunning = true;
+            updateTimerUI();
+
+            timerInterval = setInterval(() => {
+                if (!isTimerRunning) return;
+                timeLeft--;
+                updateTimerUI();
+                if (timeLeft <= 5 && timeLeft > 0) playSound('tick');
+                if (timeLeft <= 0) {
+                    stopTimer();
+                    playSound('tick');
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            isTimerRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function toggleTimer() {
+            isTimerRunning = !isTimerRunning;
+            document.getElementById('btnToggleTimer').textContent = isTimerRunning ? '⏸️' : '▶️';
+        }
+
+        function addExtraTime(sec) {
+            timeLeft += sec;
+            if (!isTimerRunning) startTimer(timeLeft);
+            updateTimerUI();
+        }
+
+        function updateTimerUI() {
+            const el = document.getElementById('timerValue');
+            const box = document.getElementById('timerBox');
+            if (!el || !box) return;
+            el.textContent = timeLeft;
+            if (timeLeft <= 10) {
+                box.className = "px-3.5 py-1.5 rounded-2xl bg-rose-500 text-white font-black text-lg sm:text-xl flex items-center gap-1.5 animate-pulse";
+            } else {
+                box.className = "px-3.5 py-1.5 rounded-2xl bg-white/20 backdrop-blur font-black text-lg sm:text-xl flex items-center gap-1.5";
+            }
+        }
+
+        async function passTurnToNextTeam() {
+            activeTeamId = (activeTeamId % teams.length) + 1;
+            const currentTeam = teams.find(t => t.id === activeTeamId);
+            document.getElementById('modalTeamSubtitle').textContent = `🙋 Chuyển quyền phản biện cho: ${currentTeam.name}`;
+            document.getElementById('scoringTeamName').textContent = currentTeam.name;
+            startTimer(30);
+            renderTeacherDashboard();
+
+            if (activeChallenge) {
+                activeChallenge.teamId = activeTeamId;
+                await updateRoomPartial({
+                    activeTeamId: activeTeamId,
+                    activeChallenge: activeChallenge
+                });
+            }
+        }
+
+        // 8. GIÁO VIÊN XÁC NHẬN ĐÚNG & ĐỒNG BỘ MỞ HỘP QUÀ
+        async function confirmAndOpenGift() {
+            if (!currentModalBoxId) return;
+            stopTimer();
+            playSound('success');
+
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 110,
+                    spread: 80,
+                    origin: { y: 0.6 }
+                });
+            }
+
+            if (!openedBoxes.includes(currentModalBoxId)) {
+                openedBoxes.push(currentModalBoxId);
+            }
+
+            syncTeacherModalRevealedState(currentModalBoxId);
+            renderTeacherDashboard();
+
+            activeChallenge = {
+                boxId: currentModalBoxId,
+                teamId: activeTeamId,
+                status: 'revealed',
+                timestamp: Date.now()
+            };
+
+            await updateRoomPartial({
+                openedBoxes: openedBoxes,
+                activeChallenge: activeChallenge
+            });
+        }
+
+        async function awardPoints(type, pts) {
+            const team = teams.find(t => t.id === activeTeamId);
+            if (!team) return;
+            team[type] += pts;
+            renderScoreboard();
+            playSound('select');
+            await updateRoomPartial({ teams: teams });
+        }
+
+        async function awardBothFull() {
+            const team = teams.find(t => t.id === activeTeamId);
+            if (!team) return;
+            team.knowledge += 5;
+            team.reasoning += 5;
+            renderScoreboard();
+            playSound('success');
+            await updateRoomPartial({ teams: teams });
+        }
+
+        // 9. GIAO DIỆN HỌC SINH (KHÓA CỨNG KHI QUÉT QR)
+        function renderStudentView() {
+            const teamSel = document.getElementById('studentTeamSelector');
+            if (!teamSel) return;
+
+            teamSel.innerHTML = teams.map(t => `
+                <button onclick="selectStudentTeam(${t.id})" class="py-2.5 px-2 rounded-xl font-extrabold text-xs border-2 transition ${
+                    studentSelectedTeamId === t.id
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300'
+                }">
+                    ${t.name.split(' ')[0]} ${t.id}
+                </button>
+            `).join('');
+
+            const isAnotherChallengeActive = activeChallenge && activeChallenge.status === 'selected';
+            const lockHint = document.getElementById('studentActiveLockHint');
+            if (lockHint) {
+                if (isAnotherChallengeActive) {
+                    lockHint.textContent = `⏳ Đội ${activeChallenge.teamId} đang mở Hộp #${activeChallenge.boxId}`;
+                    lockHint.classList.remove('hidden');
+                } else {
+                    lockHint.classList.add('hidden');
+                }
+            }
+
+            const boxGrid = document.getElementById('studentBoxGrid');
+            boxGrid.innerHTML = questions.map(q => {
+                const isOpened = openedBoxes.includes(q.id);
+                const isBeingChallenged = isAnotherChallengeActive && activeChallenge.boxId === q.id;
+                const isDisabled = isOpened || (isAnotherChallengeActive && !isBeingChallenged);
+
+                return `
+                    <button onclick="studentSelectBox(${q.id})" ${isDisabled ? 'disabled' : ''} class="aspect-square rounded-2xl font-black text-base flex flex-col items-center justify-center border-2 transition ${
+                        isOpened
+                            ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                            : isBeingChallenged
+                            ? 'bg-amber-400 border-amber-600 text-amber-950 animate-pulse shadow-md'
+                            : isDisabled
+                            ? 'bg-slate-50 border-slate-200 text-slate-300 cursor-not-allowed'
+                            : 'bg-gradient-to-br from-indigo-500 to-purple-600 border-indigo-300 text-white shadow-sm active:scale-95'
+                    }">
+                        <span>${isOpened ? '📭' : '🎁'}</span>
+                        <span>${q.id}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // Nếu đang có hộp quà được chọn, hiển thị đề bài lên điện thoại HS
+            if (activeChallenge && (activeChallenge.status === 'selected' || activeChallenge.status === 'revealed')) {
+                const q = questions.find(item => item.id === activeChallenge.boxId);
+                if (q) {
+                    const card = document.getElementById('studentQuestionCard');
+                    card.classList.remove('hidden');
+                    document.getElementById('studentSelectedBoxTitle').textContent = `Hộp quà #${q.id} • Đội ${activeChallenge.teamId}`;
+                    document.getElementById('studentSvgIllustration').innerHTML = getGeometrySVG(q.svgType);
+                    document.getElementById('studentQuestionText').textContent = q.question;
+
+                    const callout = document.getElementById('studentSyncCallout');
+                    const timerBadge = document.getElementById('studentTimerDisplay');
+
+                    if (activeChallenge.status === 'revealed') {
+                        timerBadge.textContent = '🎉 Đã mở quà!';
+                        timerBadge.className = 'px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-black text-xs sm:text-sm';
+                        callout.className = 'p-3 rounded-xl bg-amber-500 text-white text-xs sm:text-sm font-extrabold text-center shadow-sm';
+                        callout.textContent = `🎉 Giáo viên đã xác nhận mở quà: ${GIFT_REWARDS[(q.id - 1) % GIFT_REWARDS.length]}`;
+                    } else {
+                        timerBadge.textContent = '⏱️ 60s thảo luận';
+                        timerBadge.className = 'px-3 py-1 rounded-xl bg-rose-100 text-rose-700 font-black text-xs sm:text-sm';
+                        callout.className = 'p-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold text-center shadow-sm';
+                        callout.textContent = `✅ Đã gửi lựa chọn lên màn hình Giáo viên! Hãy thảo luận và trình bày trước lớp.`;
+                    }
+                }
+            } else {
+                document.getElementById('studentQuestionCard').classList.add('hidden');
+            }
+
+            // Render bảng điểm thu gọn cho HS
+            const miniBoard = document.getElementById('studentMiniScoreboard');
+            if (miniBoard) {
+                miniBoard.innerHTML = teams.map(t => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                        <div class="text-[11px] font-bold text-slate-600">${t.name}</div>
+                        <div class="text-base font-black text-indigo-700">${t.knowledge + t.reasoning} đ</div>
+                        <div class="text-[10px] text-slate-500">KT: ${t.knowledge} | LL: ${t.reasoning}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function selectStudentTeam(id) {
+            studentSelectedTeamId = id;
+            renderStudentView();
+        }
+
+        async function studentSelectBox(boxId) {
+            if (openedBoxes.includes(boxId)) return;
+            // Ngăn chọn đè nếu đội khác đang mở hộp quà
+            if (activeChallenge && activeChallenge.status === 'selected' && activeChallenge.boxId !== boxId) {
+                return;
+            }
+
+            playSound('select');
+            const newChallenge = {
+                boxId: boxId,
+                teamId: studentSelectedTeamId,
+                status: 'selected',
+                timestamp: Date.now()
+            };
+
+            activeChallenge = newChallenge;
+            renderStudentView();
+
+            // Đẩy tín hiệu trực tiếp lên Firebase để màn hình GV tự động bật hộp quà
+            await updateRoomPartial({
+                activeTeamId: studentSelectedTeamId,
+                activeChallenge: newChallenge
+            });
+        }
+
+        // 10. CHUYỂN ĐỔI VAI TRÒ GIÁO VIÊN / HỌC SINH
+        function switchRole(role) {
+            if (isStudentLocked && role !== 'student') {
+                return;
+            }
+
+            const teacherView = document.getElementById('teacherView');
+            const studentView = document.getElementById('studentView');
+            const toolbar = document.getElementById('teacherToolbar');
+            const btnT = document.getElementById('btnRoleTeacher');
+            const btnS = document.getElementById('btnRoleStudent');
+
+            if (role === 'student') {
+                if (teacherView) teacherView.classList.add('hidden');
+                if (toolbar) toolbar.classList.add('hidden');
+                studentView.classList.remove('hidden');
+
+                if (btnS) btnS.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-1.5';
+                if (btnT) btnT.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+                renderStudentView();
+            } else {
+                studentView.classList.add('hidden');
+                if (teacherView) teacherView.classList.remove('hidden');
+                if (toolbar) toolbar.classList.remove('hidden');
+
+                if (btnT) btnT.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-1.5';
+                if (btnS) btnS.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+                renderTeacherDashboard();
+            }
+        }
+
+        // 11. TẠO MÃ QR ĐỒNG BỘ PHÒNG HỌC CHO HỌC SINH
+        function renderQRCodeWithFallback(container, textContent, size = 190, darkColor = "#1e1b4b") {
+            container.innerHTML = '';
+            try {
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(container, {
+                        text: textContent,
+                        width: size,
+                        height: size,
+                        colorDark: darkColor,
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                    return;
+                }
+            } catch (err) {}
+
+            const img = document.createElement('img');
+            img.src = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(textContent)}`;
+            img.alt = "Mã QR lớp học";
+            img.width = size;
+            img.height = size;
+            img.className = "rounded-lg mx-auto";
+            container.appendChild(img);
+        }
+
+        function openQRModal() {
+            if (isStudentLocked) return;
+            document.getElementById('qrModal').classList.remove('hidden');
+
+            const cleanBaseUrl = window.location.origin !== 'null'
+                ? `${window.location.origin}${window.location.pathname}`
+                : window.location.href.split('?')[0].split('#')[0];
+            const studentUrl = `${cleanBaseUrl}?role=student&room=${roomCode}`;
+            document.getElementById('studentUrlInput').value = studentUrl;
+
+            const mainQrContainer = document.getElementById('mainStudentQR');
+            renderQRCodeWithFallback(mainQrContainer, studentUrl, 195, "#1e1b4b");
+        }
+
+        function copyStudentUrl() {
+            const input = document.getElementById('studentUrlInput');
+            input.select();
+            input.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showLiveAlertBanner("📋 Đã sao chép đường link dành cho Học sinh!");
+        }
+
+        // 12. SOẠN THẢO CÂU HỎI & TẠO PHÒNG MỚI
+        function openEditorModal() {
+            if (isStudentLocked) return;
+            const list = document.getElementById('editorList');
+            list.innerHTML = questions.map((q, idx) => `
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="font-extrabold text-sm text-indigo-700">Hộp quà #${q.id}</div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nội dung câu hỏi:</label>
+                        <textarea id="edit_q_${idx}" rows="2" class="w-full rounded-xl border border-slate-300 p-2 text-sm">${q.question}</textarea>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-700 mb-1">Đáp án ngắn gọn:</label>
+                            <input id="edit_a_${idx}" type="text" value="${q.answer.replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 p-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-700 mb-1">Căn cứ định lý / tính chất:</label>
+                            <input id="edit_b_${idx}" type="text" value="${q.basis.replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 p-2 text-sm">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            document.getElementById('editorModal').classList.remove('hidden');
+        }
+
+        async function saveEditedQuestions() {
+            questions = questions.map((q, idx) => ({
+                ...q,
+                question: document.getElementById(`edit_q_${idx}`).value.trim() || q.question,
+                answer: document.getElementById(`edit_a_${idx}`).value.trim() || q.answer,
+                basis: document.getElementById(`edit_b_${idx}`).value.trim() || q.basis
+            }));
+            document.getElementById('editorModal').classList.add('hidden');
+            renderTeacherDashboard();
+            await updateRoomPartial({ questions: questions });
+            showLiveAlertBanner("✅ Đã cập nhật & đồng bộ bộ 10 câu hỏi!");
+        }
+
+        function restoreDefaultQuestions() {
+            questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
+            openEditorModal();
+        }
+
+        async function createNewRoomSession() {
+            if (isStudentLocked) return;
+            openedBoxes = [];
+            activeTeamId = 1;
+            activeChallenge = null;
+            teams = JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+            roomCode = generateRoomCode();
+
+            const newUrl = new URL(window.location.href);
+            newUrl.searchParams.set('room', roomCode);
+            window.history.replaceState({}, '', newUrl);
+
+            updateRoomCodeLabels();
+            renderTeacherDashboard();
+            subscribeToRoom(roomCode);
+            await pushFullRoomStateToCloud();
+            showLiveAlertBanner(`🆕 Đã tạo phòng mới: ${roomCode}. Hãy mở Mã QR Lớp cho HS quét!`);
+        }
+
+        // Gắn hàm ra window để HTML gọi được qua onclick
+        window.switchRole = switchRole;
+        window.openQRModal = openQRModal;
+        window.copyStudentUrl = copyStudentUrl;
+        window.openEditorModal = openEditorModal;
+        window.saveEditedQuestions = saveEditedQuestions;
+        window.restoreDefaultQuestions = restoreDefaultQuestions;
+        window.createNewRoomSession = createNewRoomSession;
+        window.openBoxModal = openBoxModal;
+        window.closeQuestionModal = closeQuestionModal;
+        window.cancelActiveSelection = cancelActiveSelection;
+        window.toggleTimer = toggleTimer;
+        window.addExtraTime = addExtraTime;
+        window.passTurnToNextTeam = passTurnToNextTeam;
+        window.confirmAndOpenGift = confirmAndOpenGift;
+        window.awardPoints = awardPoints;
+        window.awardBothFull = awardBothFull;
+        window.adjustScore = adjustScore;
+        window.selectStudentTeam = selectStudentTeam;
+        window.studentSelectBox = studentSelectBox;
+
+        // 13. KHỞI TẠO KHI TẢI TRANG
+        window.onload = async function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const hashStr = window.location.hash.toLowerCase();
+
+            if (urlParams.get('role') === 'student' || hashStr === '#student') {
+                isStudentLocked = true;
+                // Khóa cứng giao diện Học sinh, xóa toàn bộ DOM của Giáo viên
+                document.getElementById('roleSwitcherBox').remove();
+                document.getElementById('teacherToolbar').remove();
+                document.getElementById('teacherView').remove();
+                document.getElementById('questionModal').remove();
+                document.getElementById('qrModal').remove();
+                document.getElementById('editorModal').remove();
+                document.getElementById('studentLockedBadge').classList.remove('hidden');
+                switchRole('student');
+            } else {
+                isStudentLocked = false;
+                switchRole('teacher');
+            }
+
+            await initFirebaseAndRoom();
+        };
+    </script>
+</body>
+</html>
